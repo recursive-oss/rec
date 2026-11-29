@@ -6,6 +6,8 @@ import time
 import mlx.core as mx
 from mlx_lm.models.activations import swiglu
 
+from . import coherence
+
 HOST_LAYOUT = r"""{
   "decode_threads": 256,
   "prefill_threads": 128,
@@ -888,7 +890,8 @@ _BODY = r"""
         }
         SYNC();
         bool rounded=global&&count>=1024;
-        uint parts=rounded?(count==1024?64:count<=8192?128:(count<=32768?256:(count<=65536?512:1024))):32;
+        // Mirror MLX's sdpa_vector_2pass block count, which differs on Ultra ("d") GPUs.
+        uint parts=!rounded?32:__ULTRA__?(count<16384?128:(count<65536?512:1024)):(count==1024?64:count<=8192?128:(count<=32768?256:(count<=65536?512:1024)));
         if(group<__ATTENTION_WORKERS__) {
             if(global && count>__LONG_CONTEXT__) {
                 if(rounded) attention_partial_path_w53<__LONG_HEADS__,true>(q,keys,vals,(const device bfloat16_t*)(bank+d[7]),a,partials,statistics,count,cap,parts,rounded,lane,sg);
@@ -976,6 +979,9 @@ _BODY = r"""
 
 
 def _metal(name, *, source, header="", **options):
+    if coherence.needed():
+        names = [*options.get("input_names", ()), *options.get("output_names", ())]
+        header, source = coherence.transform(header, source, names)
     identity = hashlib.sha256(repr((source, header, options)).encode()).hexdigest()
     return mx.fast.metal_kernel(name=name + "_" + identity, source=source, header=header, **options)
 
@@ -989,7 +995,7 @@ class FullModel:
         self.workers = workers
         self.group_size = model.config["quantization"]["group_size"]
         assert self.group_size in (32, 64)
-        assert mx.device_info()["architecture"] in ("applegpu_g16s", "applegpu_g17s")
+        assert mx.device_info()["architecture"] in ("applegpu_g16s", "applegpu_g17s", "applegpu_g17d")
         assert len(model.layers) == 49 and model.config["hidden_size"] == 2048
         assert tuple(
             model.config[key]
@@ -1184,6 +1190,7 @@ class FullModel:
             "SHORT_HEADS": query_heads,
             "LONG_HEADS": long_heads,
             "LONG_CONTEXT": long_context,
+            "ULTRA": int(coherence.needed()),
             "UNROLL": unroll,
             "TEAM_MLP_WORKERS": self.team_mlp_workers,
             "EPS": repr(self.model.config["rms_norm_eps"]) + "f",
