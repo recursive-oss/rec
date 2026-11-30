@@ -13,6 +13,7 @@ class DeviceProfile:
     wide_int4_dot: bool = False
     ultra_attention: bool = False
     split_qkv: bool = False
+    pipeline_packets: bool = False
 
 
 def profile_for_device(info):
@@ -38,6 +39,7 @@ def profile_for_device(info):
             wide_int4_dot=chips[identity] == "M5 Ultra",
             ultra_attention=chips[identity] == "M5 Ultra",
             split_qkv=chips[identity] == "M5 Ultra",
+            pipeline_packets=chips[identity] == "M5 Ultra",
         )
     return DeviceProfile(
         chip=chips[identity],

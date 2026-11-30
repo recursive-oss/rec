@@ -219,6 +219,7 @@ class Engine:
         token_logprobs = []
         start = time.perf_counter()
         reason = "length"
+        pending = None
         try:
             preparation = self._prefix_preparation
             prefix = self._take_prefix(ids)
@@ -254,12 +255,41 @@ class Engine:
             first = None
             packet = []
             computed_tokens = 0
+            pipelined = self.runtime.device_profile.pipeline_packets
+
+            def launch(token, start):
+                options = {"logprobs": token_logprobs} if return_logprobs else {}
+                return self.resident_sampler.launch(
+                    session._state,
+                    token,
+                    min(8, sampling.max_tokens - start),
+                    sampling.seed + start,
+                    temperature=sampling.temperature,
+                    top_p=sampling.top_p,
+                    top_k=sampling.top_k,
+                    presence_penalty=sampling.presence_penalty,
+                    grammar=grammar,
+                    **options,
+                )
+
             for index in range(sampling.max_tokens):
                 if should_stop():
                     reason = "stop"
                     break
                 if index:
-                    if not packet:
+                    if not packet and pipelined:
+                        pending = pending or launch(generated[-1], index)
+                        packet = pending.collect()
+                        computed_tokens += len(packet)
+                        following = index + len(packet)
+                        # Start the next packet before streaming this one. If the host stops first,
+                        # it only wrote KV rows past the position, which only collection advances.
+                        pending = (
+                            launch(packet[-1], following)
+                            if packet[-1] not in stops and following < sampling.max_tokens
+                            else None
+                        )
+                    elif not packet:
                         count = min(8, sampling.max_tokens - index)
                         options = {"logprobs": token_logprobs} if return_logprobs else {}
                         packet = self.resident_sampler.block(
@@ -317,6 +347,10 @@ class Engine:
                     "finish_reason": "length" if index + 1 == sampling.max_tokens else None,
                     **details,
                 }
+            if pending is not None:
+                # mx.synchronize() keeps the GIL, which the packet's grammar callbacks need.
+                mx.eval(*pending.outputs)
+                pending = None
             mx.synchronize()
             end = time.perf_counter()
             decode_seconds = end - first if first is not None else 0.0
@@ -366,6 +400,8 @@ class Engine:
                 },
             }
         finally:
+            if pending is not None:
+                mx.eval(*pending.outputs)
             if generated:
                 self._schedule_prefix(ids, generated)
             mx.synchronize()

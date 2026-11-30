@@ -3,6 +3,8 @@ from functools import partial
 import mlx.core as mx
 from mlx_lm.sample_utils import make_sampler as native_sampler
 
+from .sampling import Packet
+
 
 class FilteredResidentSampler:
     def __init__(self, module, engine, specification):
@@ -148,7 +150,7 @@ if(!active) {{
 
         self.run = run
 
-    def block(
+    def _run(
         self,
         state,
         token,
@@ -191,7 +193,13 @@ if(!active) {{
             mx.array(grammar.stops if grammar is not None else self.engine.model.eos_tokens),
             logprobs is not None,
         )
+        return out
+
+    def block(self, state, token, count, **options):
+        out = self._run(state, token, count, **options)
         mx.eval(*out)
+        grammar, logprobs = options.get("grammar"), options.get("logprobs")
+        presence_penalty = options.get("presence_penalty", 0.0)
         if grammar is not None:
             grammar.drain()
             state["grammar_mask"] = out[-1]
@@ -210,3 +218,32 @@ if(!active) {{
             state["presence_mask"] = out[6]
         state["position"] += produced
         return out[0][:produced].tolist()
+
+    def launch(self, state, token, count, **options):
+        out = self._run(state, token, count, **options)
+        # Evaluate the checks with the packet: separate .item() reads cost a GPU round trip each.
+        checks = mx.any(out[2] != 0), mx.sum(out[1])
+        mx.async_eval(*out, *checks)
+        return Packet((*out, *checks), partial(self._collect, out, checks, state, count, **options))
+
+    def _collect(self, out, checks, state, count, **options):
+        mx.eval(*out, *checks)
+        grammar, logprobs = options.get("grammar"), options.get("logprobs")
+        presence_penalty = options.get("presence_penalty", 0.0)
+        if grammar is not None:
+            grammar.drain()
+            state["grammar_mask"] = out[-1]
+        if checks[0].item():
+            state["usable"] = False
+            raise RuntimeError(
+                f"Filtered resident sampling synchronization failed: {out[2].tolist()}"
+            )
+        produced = int(checks[1].item())
+        assert 1 <= produced <= count
+        if logprobs is not None:
+            logprobs.extend(out[7 if presence_penalty else 6].tolist()[:produced])
+        mx.random.state[0] = out[5][produced - 1]
+        if presence_penalty:
+            state["presence_mask"] = out[6]
+        state["position"] += produced
+        return out[0].tolist()[:produced]

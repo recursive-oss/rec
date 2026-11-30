@@ -17,3 +17,4 @@ class DeviceProfileTests(unittest.TestCase):
             self.assertEqual(profile.split_qkv, split, name)
             self.assertEqual(profile.wide_int4_dot, split, name)
             self.assertEqual(profile.ultra_attention, split, name)
+            self.assertEqual(profile.pipeline_packets, split, name)
