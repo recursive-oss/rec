@@ -58,6 +58,11 @@ def build_decoder(model, *, optimized):
     spec = captures["decode"]
     guard(megakernel, engine, spec)
     spec = dict(spec, header=fast_activation(spec["header"]))
+    if profile.wide_int4_dot:
+        from rec_mlx.kernels.int4_dot import transform as wide_int4_dot
+
+        alignment = megakernel._LAYOUT["weight_alignment"]
+        spec = dict(spec, header=wide_int4_dot(spec["header"], spec["source"], alignment))
     if profile.chip == "M4 Max":
         from rec_mlx.kernels.m4_max import transform as m4_max
 
