@@ -14,6 +14,10 @@ class DeviceProfile:
     ultra_attention: bool = False
     split_qkv: bool = False
     pipeline_packets: bool = False
+    window_prefill: bool = False
+    causal_prefill: bool = False
+    deferred_kv_writes: bool = False
+    compact_kv: bool = False
 
 
 def profile_for_device(info):
@@ -40,6 +44,10 @@ def profile_for_device(info):
             ultra_attention=chips[identity] == "M5 Ultra",
             split_qkv=chips[identity] == "M5 Ultra",
             pipeline_packets=chips[identity] == "M5 Ultra",
+            window_prefill=chips[identity] == "M5 Ultra",
+            causal_prefill=chips[identity] == "M5 Ultra",
+            deferred_kv_writes=chips[identity] == "M5 Ultra",
+            compact_kv=chips[identity] == "M5 Ultra",
         )
     return DeviceProfile(
         chip=chips[identity],

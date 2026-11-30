@@ -94,11 +94,12 @@ class KVStorage:
             parts.append(part.reshape(2, 4, cap, 128)[:, :, :size])
         return parts[0] if len(parts) == 1 else mx.concatenate(parts, axis=2)
 
-    def write(self, index, offset, keys, values):
+    def write(self, index, offset, keys, values, *, sync=True):
         start, cap = self.rows[index][61:63]
         count = keys.shape[-2]
         assert 0 <= offset < offset + count <= (self.capacity if self.rows[index][1] else cap)
         begin = 0
+        written = []
         while begin < count:
             block, position = divmod(offset + begin, cap)
             size = min(count - begin, cap - position)
@@ -114,8 +115,11 @@ class KVStorage:
                 output_shapes=[(1,)],
                 output_dtypes=[mx.uint32],
             )
-            mx.eval(result)
+            if sync:
+                mx.eval(result)
+            written.append(result)
             begin += size
+        return written
 
 
 class FixedKVCache:
@@ -148,6 +152,29 @@ class FixedKVCache:
         self.offset = stop
         data = self.storage.layer(self.index, stop)
         return data[0:1], data[1:2]
+
+
+class DeferredKVCache(FixedKVCache):
+    # Attention reads a copy of the prior keys, so the in-place storage write needs no sync
+    # before it; evaluating `state`, or the next update, runs it.
+    pending = ()
+
+    @property
+    def state(self):
+        return [*self.storage.banks, *self.pending]
+
+    def update_and_fetch(self, keys: mx.array, values: mx.array):
+        mx.eval(self.pending)
+        offset = self.offset
+        self.pending = self.storage.write(self.index, offset, keys, values, sync=False)
+        self.offset += keys.shape[-2]
+        if not offset:
+            return keys, values
+        prior = self.storage.layer(self.index, offset)
+        return (
+            mx.concatenate((prior[0:1], keys), axis=-2),
+            mx.concatenate((prior[1:2], values), axis=-2),
+        )
 
 
 class FixedSlidingKVCache:

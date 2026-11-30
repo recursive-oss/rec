@@ -30,7 +30,7 @@ def build_decoder(model, *, optimized):
 
         install_qat(megakernel, model, profile.mlp_workers, profile.specialize_mixed_experts)
     engine_type = megakernel.FullModel
-    if profile.chip == "M4 Max":
+    if profile.chip == "M4 Max" or profile.compact_kv:
         from rec_mlx.m4_max import FullModel as engine_type
 
     engine = engine_type(
@@ -48,6 +48,19 @@ def build_decoder(model, *, optimized):
         from rec_mlx.m4_max_prefill import optimize_prefill
 
         optimize_prefill(model)
+    if profile.window_prefill:
+        from rec_mlx.m4_max_prefill import window_sliding_attention
+
+        window_sliding_attention(model)
+    if profile.causal_prefill:
+        from functools import partial
+
+        from rec_mlx.m4_max import DeferredGlobalCache, GlobalCache, make_cache
+
+        global_cache = DeferredGlobalCache if profile.deferred_kv_writes else GlobalCache
+        model.make_cache = partial(
+            make_cache, model.config, model.layers, global_cache=global_cache
+        )
 
     from rec_mlx.kernels.activation_optimization import guard
     from rec_mlx.kernels.activation_optimization import transform as fast_activation

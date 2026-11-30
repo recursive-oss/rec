@@ -139,10 +139,15 @@ class QATSession:
             raise PrefillCancelled()
         # Global attention already uses decode storage. Only the bounded sliding
         # rings need copying; retain their native prefix for subsequent requests.
+        profile = getattr(self.engine, "device_profile", None)
+        deferred = getattr(profile, "deferred_kv_writes", False)
+        written = []
         for index, entry in enumerate(cache):
             if not state["kv"].rows[index][1]:
                 keys, values = entry._prior()
-                state["kv"].write(index, 0, keys, values)
+                written += state["kv"].write(index, 0, keys, values, sync=not deferred)
+        if deferred:
+            mx.eval(written)
         state["capacity"] = state["kv"].capacity
         state["position"] = state["initial"] = len(tokens)
         self._state = state

@@ -18,3 +18,7 @@ class DeviceProfileTests(unittest.TestCase):
             self.assertEqual(profile.wide_int4_dot, split, name)
             self.assertEqual(profile.ultra_attention, split, name)
             self.assertEqual(profile.pipeline_packets, split, name)
+            self.assertEqual(profile.window_prefill, split, name)
+            self.assertEqual(profile.causal_prefill, split, name)
+            self.assertEqual(profile.deferred_kv_writes, split, name)
+            self.assertEqual(profile.compact_kv, split, name)

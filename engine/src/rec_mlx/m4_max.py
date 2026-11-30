@@ -2,7 +2,13 @@ from functools import partial
 
 import mlx.core as mx
 
-from .cache import BLOCK_TOKENS, MAX_BLOCKS, FixedKVCache, FixedSlidingKVCache
+from .cache import (
+    BLOCK_TOKENS,
+    MAX_BLOCKS,
+    DeferredKVCache,
+    FixedKVCache,
+    FixedSlidingKVCache,
+)
 from .cache import KVStorage as BaseStorage
 from .kernels.megakernel import FullModel as BaseModel
 
@@ -56,14 +62,18 @@ class GlobalCache(FixedKVCache):
         return super().make_mask(n_tokens, window_size=window_size, return_array=return_array)
 
 
-def make_cache(config, layers, max_sequence_tokens, storage):
+class DeferredGlobalCache(DeferredKVCache, GlobalCache):
+    pass
+
+
+def make_cache(config, layers, max_sequence_tokens, storage, *, global_cache=GlobalCache):
     dimensions = {
         "max_sequence_tokens": max_sequence_tokens,
         "num_kv_heads": config["num_key_value_heads"],
         "head_dim": config["head_dim"],
     }
     return [
-        GlobalCache(storage, index)
+        global_cache(storage, index)
         if layer.attention.is_global
         else FixedSlidingKVCache(**dimensions, window_size=config["sliding_window"])
         for index, layer in enumerate(layers)

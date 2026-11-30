@@ -47,15 +47,16 @@ class PrefillSwitchGLU(nn.Module):
 
 
 class PrefillAttention(nn.Module):
-    def __init__(self, projection):
+    def __init__(self, projection, *, any_length=False):
         super().__init__()
         self.projection = projection
+        self.any_length = any_length
         self.eval()
 
     def __call__(self, x, mask=None, cache=None):
         batch, count, _ = x.shape
         projection = self.projection
-        if count < 1024 or count % 512:
+        if count < 1024 or (count % 512 and not self.any_length):
             return projection(x, mask, cache)
         q = projection.q_norm(
             projection.q_proj(x).reshape(batch, count, projection.n_heads, projection.head_dim)
@@ -84,10 +85,14 @@ class PrefillAttention(nn.Module):
 
 
 def window_attention(q, k, v, *, scale, mask, sinks):
-    prior = k.shape[-2] - q.shape[-2]
+    count = q.shape[-2]
+    prior = k.shape[-2] - count
+    ends = list(range(512, count, 512)) + [count]
+    # MLX sends very short query blocks to its vector kernel; fold a short tail into the last block.
+    if len(ends) > 1 and ends[-1] - ends[-2] < 64:
+        del ends[-2]
     outputs = []
-    for begin in range(0, q.shape[-2], 512):
-        end = begin + 512
+    for begin, end in zip([0, *ends[:-1]], ends, strict=True):
         # Preserve native key-tile boundaries and accumulation order.
         start = max(0, (prior + begin - 512) // 128 * 128)
         stop = prior + end
@@ -117,3 +122,9 @@ def optimize_prefill(model):
             setattr(mlp, name, PrefillLinear(getattr(mlp, name)))
         if not dense:
             layer.mlp.switch_mlp = PrefillSwitchGLU(layer.mlp.switch_mlp)
+
+
+def window_sliding_attention(model):
+    for index, layer in enumerate(model.native.layers):
+        if model.config["layer_types"][index] == "sliding_attention":
+            layer.self_attn = PrefillAttention(layer.self_attn, any_length=True)
