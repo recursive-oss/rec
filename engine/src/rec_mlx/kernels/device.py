@@ -10,8 +10,9 @@ class DeviceProfile:
     head_workers: int = 32
     prefill_chunk_size: int = 2048
     specialize_mixed_experts: bool = True
-    split_qkv: bool = False
     wide_int4_dot: bool = False
+    ultra_attention: bool = False
+    split_qkv: bool = False
 
 
 def profile_for_device(info):
@@ -34,8 +35,9 @@ def profile_for_device(info):
             mlp_workers=64,
             head_workers=64,
             prefill_chunk_size=4096,
-            split_qkv=chips[identity] == "M5 Ultra",
             wide_int4_dot=chips[identity] == "M5 Ultra",
+            ultra_attention=chips[identity] == "M5 Ultra",
+            split_qkv=chips[identity] == "M5 Ultra",
         )
     return DeviceProfile(
         chip=chips[identity],

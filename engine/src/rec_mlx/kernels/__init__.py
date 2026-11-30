@@ -67,5 +67,16 @@ def build_decoder(model, *, optimized):
         from rec_mlx.kernels.m4_max import transform as m4_max
 
         spec = dict(spec, header=m4_max(spec["header"]))
+    if profile.ultra_attention:
+        from rec_mlx.kernels.ultra_attention import guard as guard_attention
+        from rec_mlx.kernels.ultra_attention import transform as ultra_attention
+        from rec_mlx.kernels.ultra_attention import verify as verify_attention
+
+        if guard_attention(megakernel):
+            candidate = dict(spec, header=ultra_attention(spec["header"], profile.workers))
+            engine.kernel = megakernel._metal(name="flint_decode_fast_activation", **candidate)
+            resident = ResidentSampler(megakernel, engine, candidate)
+            if verify_attention(megakernel, engine, resident, spec):
+                return engine, resident
     engine.kernel = megakernel._metal(name="flint_decode_fast_activation", **spec)
     return engine, ResidentSampler(megakernel, engine, spec)

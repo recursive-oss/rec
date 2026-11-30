@@ -16,3 +16,4 @@ class DeviceProfileTests(unittest.TestCase):
             profile = profile_for_device({"architecture": architecture, "device_name": name})
             self.assertEqual(profile.split_qkv, split, name)
             self.assertEqual(profile.wide_int4_dot, split, name)
+            self.assertEqual(profile.ultra_attention, split, name)
