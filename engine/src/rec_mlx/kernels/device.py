@@ -18,6 +18,7 @@ class DeviceProfile:
     causal_prefill: bool = False
     deferred_kv_writes: bool = False
     compact_kv: bool = False
+    grammar_fast_path: bool = False
 
 
 def profile_for_device(info):
@@ -48,6 +49,7 @@ def profile_for_device(info):
             causal_prefill=chips[identity] == "M5 Ultra",
             deferred_kv_writes=chips[identity] == "M5 Ultra",
             compact_kv=chips[identity] == "M5 Ultra",
+            grammar_fast_path=chips[identity] == "M5 Ultra",
         )
     return DeviceProfile(
         chip=chips[identity],

@@ -109,17 +109,26 @@ if(stop)break;
             if early:
                 return self.filtered.launch(state, token, count, **options)
             return Packet((), partial(self.filtered.block, state, token, count, **options))
-        assert 1 <= len(engine.model.eos_tokens) <= 4
+        out = self.dispatch(
+            state,
+            count,
+            seed,
+            temperature == 0,
+            engine.model.eos_tokens,
+            mx.array([token, state["position"], state["initial"], 49], mx.uint32),
+            mx.array([0] * 1024, dtype=mx.uint32),
+        )
+        if early:
+            mx.async_eval(*out)
+        return Packet(out, partial(self._collect, out, token, count, state))
+
+    def dispatch(self, state, count, seed, greedy, stops, header, controls):
+        module, engine = self.module, self.engine
+        assert 1 <= len(stops) <= 4
         configuration = mx.array(
-            [
-                count,
-                len(engine.model.eos_tokens),
-                *engine.model.eos_tokens,
-                *[0] * (4 - len(engine.model.eos_tokens)),
-            ],
+            [count, len(stops), *stops, *[0] * (4 - len(stops))],
             dtype=mx.float32,
         )
-        greedy = temperature == 0
         sampling = (
             configuration
             if greedy
@@ -132,14 +141,14 @@ if(stop)break;
             )
         )
         kernel = self.greedy_kernel if greedy else self.kernel
-        out = kernel(
+        return kernel(
             inputs=[
                 *engine.banks,
                 state["metadata"],
                 *state["kv"].banks,
-                mx.array([token, state["position"], state["initial"], 49], mx.uint32),
+                header,
                 engine.silu,
-                mx.array([0] * 1024, dtype=mx.uint32),
+                controls,
                 sampling,
             ],
             grid=(engine.workers * 256, 1, 1),
@@ -168,9 +177,6 @@ if(stop)break;
                 *[getattr(mx, dtype) for _, dtype, _ in module._LAYOUT["decode_scratch"]],
             ],
         )
-        if early:
-            mx.async_eval(*out)
-        return Packet(out, partial(self._collect, out, token, count, state))
 
     @staticmethod
     def _collect(out, token, count, state):

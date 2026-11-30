@@ -22,3 +22,4 @@ class DeviceProfileTests(unittest.TestCase):
             self.assertEqual(profile.causal_prefill, split, name)
             self.assertEqual(profile.deferred_kv_writes, split, name)
             self.assertEqual(profile.compact_kv, split, name)
+            self.assertEqual(profile.grammar_fast_path, split, name)

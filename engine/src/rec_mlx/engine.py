@@ -219,7 +219,7 @@ class Engine:
         token_logprobs = []
         start = time.perf_counter()
         reason = "length"
-        pending = None
+        pending = speculative = None
         try:
             preparation = self._prefix_preparation
             prefix = self._take_prefix(ids)
@@ -256,6 +256,11 @@ class Engine:
             packet = []
             computed_tokens = 0
             pipelined = self.runtime.device_profile.pipeline_packets
+            grammar_fast = self.runtime.device_profile.grammar_fast_path and grammar is not None
+            if grammar_fast:
+                from .kernels.grammar_fast import GrammarPackets, eligible
+
+                grammar_fast = eligible(sampling, return_logprobs)
 
             def launch(token, start):
                 options = {"logprobs": token_logprobs} if return_logprobs else {}
@@ -277,7 +282,18 @@ class Engine:
                     reason = "stop"
                     break
                 if index:
-                    if not packet and pipelined:
+                    if not packet and grammar_fast:
+                        if speculative is None:
+                            speculative = GrammarPackets(
+                                self.resident_sampler,
+                                session._state,
+                                grammar,
+                                sampling,
+                                pipelined=pipelined,
+                            )
+                        packet = speculative.next(generated[-1], index)
+                        computed_tokens += len(packet)
+                    elif not packet and pipelined:
                         pending = pending or launch(generated[-1], index)
                         packet = pending.collect()
                         computed_tokens += len(packet)
@@ -351,6 +367,8 @@ class Engine:
                 # mx.synchronize() keeps the GIL, which the packet's grammar callbacks need.
                 mx.eval(*pending.outputs)
                 pending = None
+            if speculative is not None:
+                speculative.close()
             mx.synchronize()
             end = time.perf_counter()
             decode_seconds = end - first if first is not None else 0.0
@@ -402,6 +420,8 @@ class Engine:
         finally:
             if pending is not None:
                 mx.eval(*pending.outputs)
+            if speculative is not None:
+                speculative.close()
             if generated:
                 self._schedule_prefix(ids, generated)
             mx.synchronize()
