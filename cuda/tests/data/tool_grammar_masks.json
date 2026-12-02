@@ -1,0 +1,44 @@
+{
+  "xgrammar_version": "0.2.1",
+  "cases": [
+    {
+      "name": "bash",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "command"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "ebnf": "any_text ::= TagDispatch(\n  loop_after_dispatch=false,\n  excludes=(\"</think>\", \"<|end_of_text|>\", \"<|user|>\", \"<|observation|>\")\n)\ntag ::= ((Token(259) any_text Token(260)))\noptional ::= (\"\" | (tag))\nany_text_1 ::= TagDispatch(\n  loop_after_dispatch=false,\n  excludes=(\"<think>\", \"</think>\", \"<tool_call>\", \"</tool_call>\", \"<arg_key>\", \"</arg_key>\", \"<arg_value>\", \"</arg_value>\", \"<|begin_of_text|>\", \"<|end_of_text|>\", \"<|system|>\", \"<|developer|>\", \"<|user|>\", \"<|assistant|>\", \"<|observation|>\")\n)\ntoken ::= ((Token(257)))\noptional_1 ::= (\"\" | (token))\nbasic_escape ::= (([\\\"\\\\/bfnrt]) | (\"u\" [A-Fa-f0-9] [A-Fa-f0-9] [A-Fa-f0-9] [A-Fa-f0-9]))\nbasic_string_sub ::= ((\"\\\"\") | ([^\\0-\\x1f\\\"\\\\\\r\\n] basic_string_sub) | (\"\\\\\" basic_escape basic_string_sub)) (=([ \\n\\t]* [,}\\]:]))\nbasic_any ::= ((basic_number) | (basic_string) | (basic_boolean) | (basic_null) | (basic_array) | (basic_object))\nbasic_integer ::= ((\"0\") | (basic_integer_1 [1-9] [0-9]*))\nbasic_number ::= ((basic_number_1 basic_number_7 basic_number_3 basic_number_6))\nbasic_string ::= ((\"\\\"\" basic_string_sub))\nbasic_boolean ::= ((\"true\") | (\"false\"))\nbasic_null ::= ((\"null\"))\nbasic_array ::= ((\"[\" [ \\n\\t]* basic_any basic_array_1 [ \\n\\t]* \"]\") | (\"[\" [ \\n\\t]* \"]\"))\nbasic_object ::= ((\"{\" [ \\n\\t]* basic_string [ \\n\\t]* \":\" [ \\n\\t]* basic_any basic_object_1 [ \\n\\t]* \"}\") | (\"{\" [ \\n\\t]* \"}\"))\nxml_string ::= TagDispatch(\n  loop_after_dispatch=false,\n  excludes=(\"</arg_value>\")\n)\nxml_any ::= ((xml_string) | (basic_array) | (basic_object))\nxml_object ::= (([ \\n\\t]* \"<arg_key>\" xml_variable_name \"</arg_key>\" [ \\n\\t]* \"<arg_value>\" [ \\n\\t]* xml_any [ \\n\\t]* \"</arg_value>\" xml_object_1 [ \\n\\t]*) | ([ \\n\\t]*))\nxml_variable_name ::= (([a-zA-Z_] [a-zA-Z0-9_]*))\nroot_0 ::= (([ \\n\\t]* \"<arg_key>command</arg_key>\" [ \\n\\t]* \"<arg_value>\" [ \\n\\t]* xml_string [ \\n\\t]* \"</arg_value>\" [ \\n\\t]*))\nbasic_integer_1 ::= (\"\" | (\"-\"))\nbasic_number_1 ::= (\"\" | (\"-\"))\nbasic_number_2 ::= (([0-9] basic_number_2) | ([0-9]))\nbasic_number_3 ::= (\"\" | (\".\" basic_number_2))\nbasic_number_4 ::= (\"\" | ([+\\-]))\nbasic_number_5 ::= (([0-9] basic_number_5) | ([0-9]))\nbasic_number_6 ::= (\"\" | ([eE] basic_number_4 basic_number_5))\nbasic_array_1 ::= (\"\" | ([ \\n\\t]* \",\" [ \\n\\t]* basic_any basic_array_1))\nbasic_object_1 ::= (\"\" | ([ \\n\\t]* \",\" [ \\n\\t]* basic_string [ \\n\\t]* \":\" [ \\n\\t]* basic_any basic_object_1))\nxml_object_1 ::= (\"\" | ([ \\n\\t]* \"<arg_key>\" xml_variable_name \"</arg_key>\" [ \\n\\t]* \"<arg_value>\" [ \\n\\t]* xml_any [ \\n\\t]* \"</arg_value>\" xml_object_1))\nbasic_number_7 ::= ((\"0\") | ([1-9] [0-9]*))\ntag_1 ::= ((\"<tool_call>bash\" root_0 \"</tool_call>\"))\ntags_with_separator_tags ::= ((tag_1))\ntags_with_separator_sub ::= (\"\" | (tags_with_separator_tags tags_with_separator_sub))\ntags_with_separator ::= ((tags_with_separator_tags tags_with_separator_sub))\ntoken_1 ::= ((Token(258)))\nsequence ::= ((tags_with_separator token_1))\nor ::= ((optional_1) | (sequence))\nsequence_1 ::= ((optional any_text_1 or))\nroot ::= ((sequence_1))\n",
+      "stop_token_ids": [
+        256,
+        257,
+        258
+      ]
+    },
+    {
+      "name": "no_tools",
+      "tools": null,
+      "ebnf": "any_text ::= TagDispatch(\n  loop_after_dispatch=false,\n  excludes=(\"</think>\", \"<|end_of_text|>\", \"<|user|>\", \"<|observation|>\")\n)\ntag ::= ((Token(259) any_text Token(260)))\noptional ::= (\"\" | (tag))\nany_text_1 ::= TagDispatch(\n  loop_after_dispatch=false,\n  excludes=(\"<think>\", \"</think>\", \"<tool_call>\", \"</tool_call>\", \"<arg_key>\", \"</arg_key>\", \"<arg_value>\", \"</arg_value>\", \"<|begin_of_text|>\", \"<|end_of_text|>\", \"<|system|>\", \"<|developer|>\", \"<|user|>\", \"<|assistant|>\", \"<|observation|>\")\n)\ntoken ::= ((Token(257)))\noptional_1 ::= (\"\" | (token))\nor ::= ((optional_1))\nsequence ::= ((optional any_text_1 or))\nroot ::= ((sequence))\n",
+      "stop_token_ids": [
+        256,
+        257,
+        258
+      ]
+    }
+  ]
+}

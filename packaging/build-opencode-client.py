@@ -24,20 +24,22 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "dist/opencode-darwin-arm64.gz",
-        help="gzipped client to publish (default: dist/opencode-darwin-arm64.gz)",
+        help="gzipped client to publish (default: dist/opencode-TARGET.gz)",
+    )
+    parser.add_argument(
+        "--target", choices=("darwin-arm64", "linux-arm64", "linux-x64"), default="darwin-arm64"
     )
     args = parser.parse_args()
     pins = json.loads((ASSETS / "pins.json").read_text())
-    if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
-        parser.error("this preview builds on Apple Silicon Macs only")
+    if platform.system() not in ("Darwin", "Linux"):
+        parser.error("build on macOS or Linux")
     bun = shutil.which(args.bun)
     if bun is None:
         parser.error("install Bun 1.4.2 or provide --bun PATH")
     bun = str(Path(bun).resolve())
     if subprocess.check_output([bun, "--version"], text=True).strip() != pins["bun"]:
         parser.error(f"Bun {pins['bun']} is required")
-    output = args.output.resolve()
+    output = (args.output or ROOT / f"dist/opencode-{args.target}.gz").resolve()
     if output.exists():
         parser.error(f"output already exists: {output}; choose a new --output")
     source = args.source.resolve() if args.source else ROOT / ".build/opencode-client"
@@ -83,14 +85,14 @@ def main():
         check=True,
     )
     subprocess.run(
-        [bun, "run", "script/build.ts", "--single"],
+        [bun, "run", "script/build.ts", f"--target=opencode-{args.target}"],
         cwd=source / "packages/cli",
         env=env,
         check=True,
     )
     # rec embeds the logo plugin; the release asset is only the patched client.
     output.parent.mkdir(parents=True, exist_ok=True)
-    binary = (source / "packages/cli/dist/cli-darwin-arm64/bin/opencode").read_bytes()
+    binary = (source / f"packages/cli/dist/cli-{args.target}/bin/opencode").read_bytes()
     output.write_bytes(gzip.compress(binary, mtime=0))
     data = output.read_bytes()
     print(

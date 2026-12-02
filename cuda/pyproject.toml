@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rec-cuda"
+version = "0.1.0"
+description = "Target-only Flint NVFP4 inference on NVIDIA Blackwell"
+requires-python = ">=3.12"
+dependencies = ["rec-common==0.1.0", "torch==2.11.0", "triton==3.6.0", "transformers==5.5.3", "safetensors==0.8.0", "xgrammar==0.2.1"]
+
+[project.optional-dependencies]
+validation = ["pytest==8.4.2", "jsonschema==4.25.1"]
+
+[project.scripts]
+rec-cuda = "rec_cuda.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rec_cuda"]

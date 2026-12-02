@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.3
+
+- Run Flint 1.1.
+- Add support for NVIDIA DGX Spark.
+
 ## v0.1.2
 
 - Add support for installing alongside another `rec` command.

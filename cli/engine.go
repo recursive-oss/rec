@@ -7,11 +7,16 @@ import (
 )
 
 func launchCommand(p Paths, m Manifest, runtimeDir, model string, port int) (string, []string, []string) {
-	return filepath.Join(runtimeDir, runtimeServer), []string{
+	extra := []string{"HF_HUB_OFFLINE=1", "TOKENIZERS_PARALLELISM=false"}
+	args := []string{
 		"serve", m.Model, "--model-dir", filepath.Dir(model), "--manifest", model,
 		"--port", strconv.Itoa(port), "--context-limit", strconv.Itoa(m.Context),
 		"--api-key-file", filepath.Join(p.Config, "api-key"),
-	}, []string{"HF_HUB_OFFLINE=1", "TOKENIZERS_PARALLELISM=false"}
+	}
+	if m.Engine == "cuda" {
+		extra = append(extra, "TRITON_CACHE_DIR="+filepath.Join(p.Data, "triton-cache"))
+	}
+	return filepath.Join(runtimeDir, m.server()), args, extra
 }
 
 func checkAppleChip(name string) error {

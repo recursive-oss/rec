@@ -1,11 +1,11 @@
-.PHONY: test test-cli test-engine
+.PHONY: test test-cli test-engine test-cuda
 
-# The OpenCode client is built for Apple Silicon only.
+# The pinned OpenCode client is published for Apple Silicon only.
 ifeq ($(shell uname -sm),Darwin arm64)
-test: test-cli test-engine
+test: test-cli test-engine test-cuda
 CLIENTS = opencode pi
 else
-test: test-cli
+test: test-cli test-cuda
 CLIENTS = pi
 endif
 
@@ -34,3 +34,6 @@ test-engine:
 	python3 tests/smoke_test.py .build/rec-smoke
 	go build -o .build/rec ./cli
 	python3 tests/protocol_test.py .build/bundle-mlx/python/bin/python3.12 .build/rec
+
+test-cuda:
+	PYTHONPATH=common/src:cuda/src python3 -m unittest discover -s cuda/tests -v

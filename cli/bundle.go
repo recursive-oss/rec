@@ -119,7 +119,7 @@ func ensureRuntime(p Paths, m Manifest, override string) (string, error) {
 	if _, err := os.Lstat(dir); err == nil {
 		return "", fmt.Errorf("cached runtime is corrupt; remove %s and retry", dir)
 	}
-	data, err := runtimeArchive()
+	data, err := runtimeArchive(m)
 	if err != nil {
 		return "", err
 	}
@@ -142,7 +142,14 @@ func ensureRuntime(p Paths, m Manifest, override string) (string, error) {
 	return dir, os.Rename(tmp, dir)
 }
 
-func runtimeArchive() (io.ReadCloser, error) {
+func runtimeArchive(m Manifest) (io.ReadCloser, error) {
+	if m.Engine == "cuda" {
+		self, err := os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		return appendedArchive(self, m.RuntimeSHA)
+	}
 	data, err := assets.Open("assets/runtime.tar.gz")
 	if err != nil {
 		return nil, fmt.Errorf("no embedded runtime; use packaging/package.py: %w", err)

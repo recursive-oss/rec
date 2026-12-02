@@ -26,6 +26,6 @@ def validate(directory: Path, manifest_path: Path) -> dict:
     export = config["mlx_export"]
     if (export["bits"], export["routed_expert_bits"], export["embedding_bits"]) != (4, 4, 8):
         raise ValueError("Expected INT4 projections/experts and INT8 embeddings")
-    if config["quantization"] != {"group_size": 64, "bits": 4}:
-        raise ValueError("Expected group-64 INT4 quantization")
+    if config["quantization"] not in ({"group_size": 32, "bits": 4}, {"group_size": 64, "bits": 4}):
+        raise ValueError("Expected group-32 or group-64 INT4 quantization")
     return manifest

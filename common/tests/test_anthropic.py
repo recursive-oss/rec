@@ -350,6 +350,19 @@ class MessagesResponseTests(unittest.TestCase):
         self.assertEqual(events[-2][1]["usage"]["output_tokens"], 6)
         self.assertTrue(raw.getvalue().startswith(b": keepalive 1/2\n\n"))
 
+    def test_generation_error_ends_the_stream_with_an_error_event(self):
+        raw = io.BytesIO()
+        stream = MessageEventStream(raw, input_tokens=1)
+        stream.write(
+            b'data: {"choices": [{"delta": {"content": "Hi"}, "finish_reason": null}]}\n\n'
+        )
+        stream.write(b'data: {"error": {"message": "device lost"}}\n\n')
+        stream.write(b"data: [DONE]\n\n")
+        names = [block.split(b"\n", 1)[0] for block in raw.getvalue().split(b"\n\n") if block]
+        self.assertEqual(names[-1], b"event: error")
+        self.assertNotIn(b"event: message_stop", names)
+        self.assertIn(b'"message": "device lost"', raw.getvalue())
+
     def test_http_headers_are_written_before_events(self):
         raw = io.BytesIO()
         stream = MessageEventStream(raw, input_tokens=1)

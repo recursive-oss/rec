@@ -27,7 +27,7 @@ jobs:
             [ "$attempt" = 3 ] && exit 1
             sleep 15
           done
-      - run: make test-cli
+      - run: make test-cli test-cuda
   engine:
     runs-on: macos-latest
     timeout-minutes: 30
