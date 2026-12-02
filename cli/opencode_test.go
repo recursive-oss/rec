@@ -17,7 +17,7 @@ import (
 )
 
 func TestOpenCodePinIsComplete(t *testing.T) {
-	pin, err := loadOpenCodePin()
+	pin, err := selectOpenCodePin(openCodePins, "darwin/arm64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestOpenCodeClientDownloadsOnce(t *testing.T) {
 	if _, err := openCodeClient(p, pin, s.Client(), &out); err == nil {
 		t.Fatal("accepted an asset with the wrong checksum")
 	}
-	if _, err := os.Stat(filepath.Join(p.Data, "clients", pin.Client.Tag, "opencode")); !os.IsNotExist(err) {
+	if _, err := os.Stat(openCodeBinary(p, pin)); !os.IsNotExist(err) {
 		t.Fatal("installed an unverified client")
 	}
 }

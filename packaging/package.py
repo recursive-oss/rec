@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -55,6 +56,30 @@ def payload(runtime_dir, manifest, archive):
     return m
 
 
+def split_release(output, chunk_bytes):
+    parts = []
+    with output.open("rb") as source:
+        number = 0
+        while True:
+            block = source.read(min(chunk_bytes, 8 * 1024**2))
+            if not block:
+                break
+            part = output.with_name(f"{output.name}.part{number:04d}")
+            digest = hashlib.sha256()
+            size = 0
+            with part.open("wb") as dest:
+                while block:
+                    dest.write(block)
+                    digest.update(block)
+                    size += len(block)
+                    if size == chunk_bytes:
+                        break
+                    block = source.read(min(chunk_bytes - size, 8 * 1024**2))
+            parts.append(f"{digest.hexdigest()} {size} {part.name}\n")
+            number += 1
+    output.with_name(output.name + ".parts").write_text("".join(parts))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
@@ -75,9 +100,14 @@ def main():
         help="version reported by rec --version (default: %(default)s)",
     )
     p.add_argument("--output", type=Path, required=True, help="path of the rec executable to write")
+    p.add_argument(
+        "--chunk-bytes", type=int, default=1024**3, help="CUDA release part size, below 2 GiB"
+    )
     a = p.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", a.version):
         p.error("invalid version")
+    if not 1 <= a.chunk_bytes < 2 * 1024**3:
+        p.error("chunk-bytes must be positive and below 2 GiB")
     root = Path(__file__).resolve().parents[1]
     output = a.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -95,9 +125,13 @@ def main():
         shutil.rmtree(assets)
         assets.mkdir()
         (assets / "manifest.json").write_text(json.dumps(m, indent=2) + "\n")
-        shutil.copy2(archive, assets / "runtime.tar.gz")
+        if m["engine"] != "cuda":
+            shutil.copy2(archive, assets / "runtime.tar.gz")
         subprocess.run(
-            ["go", "test", "./cli", "-run", "TestEmbeddedManifest"], cwd=build, check=True
+            ["go", "test", "./cli", "-run", "TestEmbeddedManifest"],
+            cwd=build,
+            check=True,
+            env={**os.environ, "REC_PACKAGE_ARCHIVE": str(archive)},
         )
         env = dict(os.environ, CGO_ENABLED="0", GOOS=m["os"], GOARCH=m["arch"])
         staged = build / "rec"
@@ -116,11 +150,22 @@ def main():
             env=env,
             check=True,
         )
+        if m["engine"] == "cuda":
+            with staged.open("ab") as dest, archive.open("rb") as source:
+                index = {
+                    m["runtime_sha256"]: {"offset": dest.tell(), "length": archive.stat().st_size}
+                }
+                shutil.copyfileobj(source, dest, 8 * 1024**2)
+                encoded = json.dumps(index, separators=(",", ":")).encode()
+                dest.write(encoded)
+                dest.write(struct.pack("<Q", len(encoded)) + b"RECRT001")
         shutil.copy2(staged, output)
     output.chmod(0o755)
     output.with_name(output.name + ".meta").write_text(
         f"{file_sha(output)} {output.stat().st_size}\n"
     )
+    if m["engine"] == "cuda":
+        split_release(output, a.chunk_bytes)
     output.with_name(output.name + ".manifest.json").write_text(json.dumps(m, indent=2) + "\n")
     print(output)
 

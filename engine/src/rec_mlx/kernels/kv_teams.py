@@ -28,7 +28,7 @@ inline void q4_local_block(Matrix m,const threadgroup bfloat16_t* x,device bfloa
         uint scalar=block+lane*16;
         float v[16];float sum=load16_local(x+scalar,v);
         for(uint r=0;r<4;++r) {
-            uint row=first+r;uint gi=row*(K/64)+scalar/64;
+            uint row=first+r;uint gi=row*(K/__QUANT_GROUP__)+scalar/__QUANT_GROUP__;
             a[r]+=dot16(m.w+size_t(row)*(K/2)+scalar/2,v,float(m.s[gi]),float(m.b[gi]),sum);
         }
     }
@@ -39,7 +39,7 @@ inline void q4_local_block(Matrix m,const threadgroup bfloat16_t* x,device bfloa
 """
 
 
-def shared_projection(body, workers, groups):
+def shared_projection(body, workers, groups, row_groups):
     body = once(body, "uint kv_phase=0;", "uint kv_phase=0;uint kv_qkv_base=0;")
     loop_begin = body.index("        for(uint work=group;work<40;")
     begin = body.rindex("        // Each group owns a full Q, K or V head", 0, loop_begin)
@@ -59,7 +59,7 @@ def shared_projection(body, workers, groups):
             if(ticket>=kv_qkv_base+320u)break;
             uint unit=ticket-kv_qkv_base,member=unit/32u;
             {heads}            Matrix m=weight_matrix(bank,d+(head<32?10:head<36?15:20));
-            m.w+=size_t(local)*128*1024;m.s+=local*128*32;m.b+=local*128*32;m.n=128;
+            m.w+=size_t(local)*128*1024;m.s+=local*128*{row_groups};m.b+=local*128*{row_groups};m.n=128;
             q4_local_block<2048>(m,n,(head<32?q:head<36?k:v)+local*128,lane,(unit%32u)*4u);
         }}
         kv_qkv_base+={320 + groups * 8}u;
@@ -78,7 +78,7 @@ def shared_projection(body, workers, groups):
     return body[:begin] + shared + body[end + len("        SYNC();\n        bool rounded=") :]
 
 
-def transform(header, body, workers=40):
+def transform(header, body, workers=40, *, group_size):
     groups = workers // 4
     simds = groups * 8
     sync = function(header, "sync_all")
@@ -139,8 +139,8 @@ def transform(header, body, workers=40):
         )
         body = once(body, "SYNC();\n        bool rounded=", "KV_TEAM_SYNC();\n        bool rounded=")
     else:
-        header += "\n" + PROJECTION_BLOCK + "\n"
-        body = shared_projection(body, workers, groups)
+        header += "\n" + PROJECTION_BLOCK.replace("__QUANT_GROUP__", str(group_size)) + "\n"
+        body = shared_projection(body, workers, groups, 2048 // group_size)
     body = once(
         body,
         f"SYNC();\n        if(group<{workers}) {{if(rounded) attention_merge_vec4_w2",

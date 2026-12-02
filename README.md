@@ -26,8 +26,10 @@ excluded.</sub></p>
 
 ## Requirements
 
-- Apple Silicon Mac with an M4 Pro, M4 Max, M5 Pro, or M5 Max
-- At least 48 GB unified memory
+- Either:
+  - An Apple Silicon Mac with an M4 Pro, M4 Max, M5 Pro, or M5 Max and at
+    least 48 GB unified memory
+  - An NVIDIA DGX Spark running Linux
 - About 30 GB free disk space
 - [Node.js 22](https://nodejs.org/en/download) and npm for pi
 
@@ -63,6 +65,8 @@ them using:
 rec launch pi  # preferred
 rec launch opencode
 ```
+
+On Linux, OpenCode is not available yet; use pi.
 
 ⚠️ rec is optimized for single-session usage. To run multiple agents at a
 time, see our [documentation](https://docs.recursive.com/getting-started) for

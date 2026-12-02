@@ -39,3 +39,31 @@ jobs:
           esac
           gh release create "$GITHUB_REF_NAME" "${notes[@]}" --verify-tag --generate-notes \
             --title "rec $GITHUB_REF_NAME" dist/rec-darwin-arm64 dist/rec-darwin-arm64.meta
+  linux:
+    needs: release
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.26.x'
+      - name: Build and package
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          curl -fsSL -o "$RUNNER_TEMP/zig.tar.xz" https://ziglang.org/download/0.15.2/zig-aarch64-linux-0.15.2.tar.xz
+          echo "958ed7d1e00d0ea76590d27666efbf7a932281b3d7ba0c6b01b0ff26498f667f  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          uv python install 3.12.12
+          python_root="$(uv python dir)/cpython-3.12.12-linux-aarch64-gnu"
+          "$python_root/bin/python3.12" packaging/build-cuda-runtime.py --python-root "$python_root" \
+            --zig-root "$RUNNER_TEMP/zig-aarch64-linux-0.15.2" --output .build/cuda-runtime
+          python3 packaging/package.py --runtime-dir .build/cuda-runtime --manifest packaging/flint-nvfp4-cuda-arm64.json \
+            --version "$version" --output dist/rec-linux-arm64
+          test "$(dist/rec-linux-arm64 --version)" = "rec $version"
+          ls -la dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/rec-linux-arm64.parts dist/rec-linux-arm64.part[0-9]* dist/rec-linux-arm64.meta

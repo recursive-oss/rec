@@ -138,7 +138,7 @@ def main():
         install(env, "--serve")
         assert (home / "serve.log").read_text() == "serve\n"
 
-        for os_name, arch in [("Linux", "aarch64"), ("Darwin", "x86_64")]:
+        for os_name, arch in [("Linux", "riscv64"), ("Darwin", "x86_64")]:
             home, env = new_home({"TEST_OS": os_name, "TEST_ARCH": arch})
             assert "Apple Silicon" in install(env, ok=False).stderr
             assert installed(home) is None
@@ -148,6 +148,41 @@ def main():
         r = install(dict(env, PATH=f"{offline}:/usr/bin:/bin:/usr/sbin:/sbin"), ok=False)
         public = "https://github.com/recursive-oss/rec/releases/latest/download/rec-darwin-arm64"
         assert f"download failed: {public}" in r.stderr, r.stderr
+
+        for arch, target in [("aarch64", "arm64"), ("x86_64", "amd64")]:
+            name = f"rec-linux-{target}"
+            directory = releases / "download/v0.3.0"
+            body = fake_rec("0.3.0").encode()
+            (directory / (name + ".meta")).write_text(
+                f"{hashlib.sha256(body).hexdigest()} {len(body)}\n"
+            )
+            pieces = [body[:31], body[31:]]
+            rows = []
+            for i, piece in enumerate(pieces):
+                part = f"{name}.part{i:04d}"
+                (directory / part).write_bytes(piece)
+                rows.append(f"{hashlib.sha256(piece).hexdigest()} {len(piece)} {part}\n")
+            descriptor = directory / (name + ".parts")
+            descriptor.write_text("".join(rows))
+            home, env = new_home({"TEST_OS": "Linux", "TEST_ARCH": arch, "REC_VERSION": "0.3.0"})
+            install(env)
+            assert installed(home).read_bytes() == body
+            (directory / f"{name}.part0001").write_bytes(b"x" * len(pieces[1]))
+            home, env = new_home({"TEST_OS": "Linux", "TEST_ARCH": arch, "REC_VERSION": "0.3.0"})
+            assert "part checksum" in install(env, ok=False).stderr
+            assert installed(home) is None
+            (directory / f"{name}.part0001").write_bytes(pieces[1])
+            for invalid in [
+                rows[0],
+                "".join(rows[::-1]),
+                rows[0].replace(f"{name}.part0000", "../escape"),
+            ]:
+                descriptor.write_text(invalid)
+                home, env = new_home(
+                    {"TEST_OS": "Linux", "TEST_ARCH": arch, "REC_VERSION": "0.3.0"}
+                )
+                install(env, ok=False)
+                assert installed(home) is None
 
         home, env = new_home()
         (home / ".local/bin").mkdir(parents=True)

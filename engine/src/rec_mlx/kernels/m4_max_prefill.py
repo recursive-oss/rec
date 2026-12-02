@@ -62,7 +62,7 @@ if(expert<=dimensions[1]) {
 
 
 @functools.cache
-def _kernel():
+def _kernel(group_size):
     bm, bn, bk, wm, wn = 16, 32, 32, 1, 2
     source = f"""
 using T=bfloat16_t;
@@ -79,12 +79,12 @@ uint expert=lo,row=starts[expert]+(tid.y-tiles[expert])*BM,col=tid.x*BN;
 short valid=short(min(uint(BM),starts[expert+1]-row));
 using mma_t=mlx::steel::BlockMMA<T,T,BM,BN,BK,WM,WN,false,true,PAD,PAD>;
 using loader_x_t=mlx::steel::BlockLoader<T,BM,BK,PAD,1,WM*WN*32>;
-using loader_w_t=QuantizedBlockLoader<T,BN,BK,PAD,true,WM*WN*32,64,4>;
+using loader_w_t=QuantizedBlockLoader<T,BN,BK,PAD,true,WM*WN*32,{group_size},4>;
 threadgroup T Xs[BM*PAD],Gs[BN*PAD],Us[BN*PAD];
 thread mma_t mg(sg,lane),mu(sg,lane);
 thread loader_x_t lx(x+size_t(row)*K,K,Xs,sg,lane);
 size_t weight_offset=(size_t(expert)*N+col)*(K/2);
-size_t scale_offset=(size_t(expert)*N+col)*(K/64);
+size_t scale_offset=(size_t(expert)*N+col)*(K/{group_size});
 thread loader_w_t lg(((const device uchar*)gw)+weight_offset,gs+scale_offset,gb+scale_offset,K,Gs,sg,lane);
 thread loader_w_t lu(((const device uchar*)uw)+weight_offset,us+scale_offset,ub+scale_offset,K,Us,sg,lane);
 for(uint at=0;at<K;at+=BK) {{
@@ -123,7 +123,7 @@ def gate_up(x, gate, up, indices):
     )[0]
     counts = starts[1:] - starts[:-1]
     tiles = mx.concatenate([mx.zeros((1,), mx.uint32), mx.cumsum((counts + bm - 1) // bm)])
-    outputs = _kernel()(
+    outputs = _kernel(gate.group_size)(
         inputs=[
             x,
             gate.weight,

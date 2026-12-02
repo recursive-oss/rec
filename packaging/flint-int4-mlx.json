@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "model": "flint",
-  "revision": "flint-int4",
+  "revision": "flint-v1.1-int4",
   "development": false,
   "engine": "mlx",
   "os": "darwin",
@@ -14,75 +14,75 @@
   "files": [
     {
       "name": "chat_template.jinja",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/chat_template.jinja",
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/chat_template.jinja",
       "size": 2328,
       "sha256": "7940f4ffa3275c36caa4a582f845aaad79da11018b3961e8fbcad6ae29733466"
     },
     {
       "name": "config.json",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/config.json",
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/config.json",
       "size": 3082,
-      "sha256": "80f577a984db1bd40dfff88457b611d4c13e807704a945616be27f28809eed21"
+      "sha256": "9504e3fa6d028ff7b66b0d9d3a6d8a4d126b40e474e3b7fa860385b359ebf4e3"
     },
     {
       "name": "generation_config.json",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/generation_config.json",
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/generation_config.json",
       "size": 202,
       "sha256": "a499c71895e008abd572558a5ad5904feaed92cf2a3b6e2cb0e9cabf03b96ed3"
     },
     {
       "name": "model-00000.safetensors",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/model-00000.safetensors",
-      "size": 4745746152,
-      "sha256": "1a362742a0136c95ed751e2c56d83e63d4ed9ac674984b23b368f105d16cfe7a"
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/model-00000.safetensors",
+      "size": 5422876384,
+      "sha256": "143fd6bf4af3217d519476dd648a3c3cd47edcf1ace18ec70aa79ee287fca57b"
     },
     {
       "name": "model-00001.safetensors",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/model-00001.safetensors",
-      "size": 4682022280,
-      "sha256": "12979140fa019042ff5cdec4c0237cc87db13b56428ce7fe093dd9d33893ea32"
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/model-00001.safetensors",
+      "size": 5368840168,
+      "sha256": "b41f93884c9ba8bfdb624f167f97836a6b82774c00362e57cca33dc2c378cb22"
     },
     {
       "name": "model-00002.safetensors",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/model-00002.safetensors",
-      "size": 4682022280,
-      "sha256": "01805c6b882fdec008b0184ec68e7516102205b521e63ca5126f9d52b9aed87b"
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/model-00002.safetensors",
+      "size": 5368840144,
+      "sha256": "36921ed809935db2055c02bd27fe199bbe4b2cb5ad3d493f6a242ac3de433e0d"
     },
     {
       "name": "model-00003.safetensors",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/model-00003.safetensors",
-      "size": 4682022280,
-      "sha256": "9380ed032d90e0ff566d49672faf292f354b3b0e7320820c150eeed8c75e9d42"
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/model-00003.safetensors",
+      "size": 5385629296,
+      "sha256": "373deb25308d0b9e57701984f9bebc4a53f82bd1aeabd7488a9caef25f31a9a8"
     },
     {
       "name": "model-00004.safetensors",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/model-00004.safetensors",
-      "size": 3777099608,
-      "sha256": "c1ba12d2c2a80feb5e554554a01cfde2b71c2638e27fc0ee597b4121399eff99"
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/model-00004.safetensors",
+      "size": 3507754408,
+      "sha256": "1ea9ef29de0104e3be6be4af2fc6957fc6ff2acccad5dda80fd1e0287e9db24a"
     },
     {
       "name": "special_tokens_map.json",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/special_tokens_map.json",
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/special_tokens_map.json",
       "size": 20192,
       "sha256": "be37b302338dda189bc70bfbe902d8faebeb5986d60c1342713439eefc4ca182"
     },
     {
       "name": "tokenizer.json",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/tokenizer.json",
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/tokenizer.json",
       "size": 10879128,
       "sha256": "a263cce0b7e2b03f7ee07ce809783ef4b47f160c3f268a4ea1524f638da45b68"
     },
     {
       "name": "tokenizer_config.json",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/tokenizer_config.json",
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/tokenizer_config.json",
       "size": 30439,
       "sha256": "159ac88217e90ffd0a4a294726048bb302829e82e1958dc85bb203aa79138fbf"
     },
     {
       "name": "flint-int4.json",
-      "url": "https://huggingface.co/RecursiveSI/flint-int4/resolve/3b93f9053b530488405ae9fca51d4900d6ce21f0/flint-int4.json",
-      "size": 1206,
-      "sha256": "319822f10e32a5916b57e23c7f05f9e92b24d02b3a136d02a3846b5edab78109"
+      "url": "https://huggingface.co/RecursiveSI/flint-v1.1-int4/resolve/d3149f88cb07bceb41cbecf903f1d91605cefffd/flint-int4.json",
+      "size": 1211,
+      "sha256": "052da6ebbfe8ad8a3727fe08612ab327d20772ed03a178ce0079a32d048cfe76"
     }
   ]
 }

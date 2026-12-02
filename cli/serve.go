@@ -265,10 +265,10 @@ func serve(parent context.Context, p Paths, m Manifest, override string, port in
 	go func() { _ = srv.Serve(listener) }()
 	ui := newScreen(out)
 	if e = preflight(m); e != nil {
-		ui.failed("This Mac is not supported", "")
+		ui.failed("This device is not supported", "")
 		return e
 	}
-	ui.succeeded("This Mac is supported", "")
+	ui.succeeded("This device is supported", "")
 	runtimeProgress := startActivity(out, "Preparing runtime", "Runtime ready")
 	runtimeDir, e := ensureRuntime(p, m, override)
 	if e != nil {

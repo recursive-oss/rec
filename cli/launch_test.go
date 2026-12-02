@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -82,6 +83,13 @@ func TestOpenCodeV2Args(t *testing.T) {
 }
 
 func TestOpenCodeEnvUsesRecUserDirectory(t *testing.T) {
+	original := openCodePins
+	pin, err := selectOpenCodePin(original, "darwin/arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	openCodePins = mustJSON(t, openCodePin{Version: pin.Version, Clients: map[string]openCodeArtifact{runtime.GOOS + "/" + runtime.GOARCH: pin.Client}})
+	t.Cleanup(func() { openCodePins = original })
 	user := []string{"PATH=/bin", "XDG_DATA_HOME=/xdg", "REC_API_KEY=old", "OPENCODE_CONFIG=old.json", "OPENCODE_CONFIG_CONTENT=old", "OPENCODE_CONFIG_DIR=/custom",
 		"OPENCODE_DB=/system.db", "REC_OPENCODE_HOME=/other", "OPENCODE_DISABLE_AUTOUPDATE=0", `OPENCODE_CLI_CONFIG_CONTENT={"animations":false}`}
 	p := Paths{Data: t.TempDir()}

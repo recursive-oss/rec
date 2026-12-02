@@ -173,6 +173,12 @@ class MessageEventStream:
         self._chunk(json.loads(payload))
 
     def _chunk(self, chunk):
+        if "error" in chunk:
+            error = chunk["error"]
+            message = error.get("message") if isinstance(error, dict) else error
+            self.done = True
+            self._emit("error", anthropic_error(500, str(message)))
+            return
         if not self.started:
             self.message_id = _message_id(chunk.get("id"))
             self.model = chunk.get("model", self.model)

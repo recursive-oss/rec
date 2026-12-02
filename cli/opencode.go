@@ -12,20 +12,36 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
+type openCodeArtifact struct {
+	Tag string `json:"tag"`
+	File
+}
 type openCodePin struct {
-	Version string `json:"version"`
-	Client  struct {
-		Tag string `json:"tag"`
-		File
-	} `json:"client"`
+	Version string                      `json:"version"`
+	Clients map[string]openCodeArtifact `json:"clients"`
+	Client  openCodeArtifact            `json:"-"`
 }
 
-func loadOpenCodePin() (openCodePin, error) {
+func selectOpenCodePin(data []byte, target string) (openCodePin, error) {
 	var pin openCodePin
-	err := json.Unmarshal(openCodePins, &pin)
-	return pin, err
+	if err := json.Unmarshal(data, &pin); err != nil {
+		return pin, err
+	}
+	client, ok := pin.Clients[target]
+	if !ok {
+		return pin, fmt.Errorf("OpenCode client for %s has not been published; use rec launch pi or rec serve", target)
+	}
+	if !safeName(client.Name) || !safeName(client.Tag) || client.Size <= 0 || !validHash(client.SHA256) {
+		return pin, fmt.Errorf("invalid OpenCode client pin for %s", target)
+	}
+	pin.Client = client
+	return pin, nil
+}
+func loadOpenCodePin() (openCodePin, error) {
+	return selectOpenCodePin(openCodePins, runtime.GOOS+"/"+runtime.GOARCH)
 }
 
 func openCodeBinary(p Paths, pin openCodePin) string {
