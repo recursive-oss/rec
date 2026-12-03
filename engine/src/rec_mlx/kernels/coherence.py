@@ -29,5 +29,12 @@ def transform(header, source, names):
             lambda m: f"{m.group(1) or ''}coherent(device) device {m.group(2)}{m.group(3)}*", text
         )
 
-    prologue = "".join(f"auto rec_c_{name}=rec_coherent({name});\n#define {name} rec_c_{name}\n" for name in names)
-    return _HELPER + rewrite(header), prologue + rewrite(source)
+    # Rename the kernel's own uses of each buffer argument to its coherent alias. A
+    # preprocessor #define would also rewrite member accesses such as `m.w` when a
+    # struct field shares the argument's name (test_quantized_projection binds w/s/b),
+    # so only standalone identifiers are renamed, never ones after `.`, `->` or `::`.
+    body = rewrite(source)
+    for name in names:
+        body = re.sub(rf"(?<![\w.])(?<!->)(?<!::){re.escape(name)}\b", f"rec_c_{name}", body)
+    prologue = "".join(f"auto rec_c_{name}=rec_coherent({name});\n" for name in names)
+    return _HELPER + rewrite(header), prologue + body
