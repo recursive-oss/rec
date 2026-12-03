@@ -32,7 +32,9 @@ _PROTOCOL_MARKERS = (
     "<|assistant|>",
     "<|observation|>",
 )
-_STOP_MARKERS = ("<|end_of_text|>", "<|user|>", "<|observation|>")
+# <|developer|> is one of the checkpoint's EOS ids: Flint ends a turn with it when the prompt opens with a
+# developer message (Pi sends its system prompt that way), so masking it forced runaway answers.
+_STOP_MARKERS = ("<|end_of_text|>", "<|user|>", "<|observation|>", "<|developer|>")
 
 
 def build_flint_glm_grammar(
@@ -46,7 +48,16 @@ def build_flint_glm_grammar(
     }
     if tokenizer.eos_token_id != ids["<|end_of_text|>"]:
         raise ValueError("Flint grammar requires end-of-text as the tokenizer EOS")
-    endings: list[Format] = [OptionalFormat(content=TokenFormat(token=ids["<|user|>"]))]
+    endings: list[Format] = [
+        OptionalFormat(
+            content=OrFormat(
+                elements=[
+                    TokenFormat(token=ids["<|user|>"]),
+                    TokenFormat(token=ids["<|developer|>"]),
+                ]
+            )
+        )
+    ]
     if tools:
         function_tools = []
         for definition in tools:
