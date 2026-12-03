@@ -31,21 +31,25 @@ type File struct {
 }
 
 type Manifest struct {
-	Engine       string `json:"engine"`
-	Schema       int    `json:"schema"`
-	Model        string `json:"model"`
-	Revision     string `json:"revision"`
-	Development  bool   `json:"development"`
-	OS           string `json:"os"`
-	Arch         string `json:"arch"`
-	Backend      string `json:"backend"`
-	Context      int    `json:"context"`
-	MaxContext   int    `json:"max_context,omitempty"`
-	MinRAM       int64  `json:"min_ram_bytes"`
-	Files        []File `json:"files"`
-	Entry        string `json:"entry"`
-	RuntimeSHA   string `json:"runtime_sha256"`
-	RuntimeFiles []File `json:"runtime_files"`
+	Engine        string   `json:"engine"`
+	Schema        int      `json:"schema"`
+	Model         string   `json:"model"`
+	Revision      string   `json:"revision"`
+	Development   bool     `json:"development"`
+	OS            string   `json:"os"`
+	Arch          string   `json:"arch"`
+	Backend       string   `json:"backend"`
+	Context       int      `json:"context"`
+	MaxContext    int      `json:"max_context,omitempty"`
+	MinRAM        int64    `json:"min_ram_bytes"`
+	MinVRAM       int64    `json:"min_vram_bytes,omitempty"`
+	GPUFamilies   []string `json:"gpu_families,omitempty"`
+	MinDriver     string   `json:"min_driver,omitempty"`
+	UnifiedMemory bool     `json:"unified_memory,omitempty"`
+	Files         []File   `json:"files"`
+	Entry         string   `json:"entry"`
+	RuntimeSHA    string   `json:"runtime_sha256"`
+	RuntimeFiles  []File   `json:"runtime_files"`
 }
 
 func validHash(s string) bool {
@@ -69,6 +73,13 @@ func safeRuntimeName(s string) bool {
 
 const runtimeServer = "rec-mlx"
 
+func (m Manifest) server() string {
+	if m.Engine == "cuda" {
+		return "rec-cuda"
+	}
+	return runtimeServer
+}
+
 func decodeManifest(data []byte) (Manifest, error) {
 	var m Manifest
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -80,9 +91,28 @@ func decodeManifest(data []byte) (Manifest, error) {
 	if d.Decode(&extra) != io.EOF {
 		return m, fmt.Errorf("trailing manifest data")
 	}
-	// Each engine is one target. Adding an engine adds its own case here.
-	if m.Engine != "mlx" || m.OS != "darwin" || m.Arch != "arm64" || m.Backend != "metal" {
-		return m, fmt.Errorf("unsupported engine or target: rec runs the MLX engine on Apple Silicon")
+	switch m.Engine {
+	case "mlx":
+		if m.MinVRAM != 0 || len(m.GPUFamilies) != 0 || m.MinDriver != "" || m.UnifiedMemory {
+			return m, fmt.Errorf("CUDA qualification fields are invalid for MLX")
+		}
+		if m.OS != "darwin" || m.Arch != "arm64" || m.Backend != "metal" {
+			return m, fmt.Errorf("MLX requires darwin/arm64 Metal")
+		}
+	case "cuda":
+		if m.OS != "linux" || (m.Arch != "arm64" && m.Arch != "amd64") || m.Backend != "cuda" {
+			return m, fmt.Errorf("CUDA requires Linux arm64 or amd64")
+		}
+		if m.MinVRAM <= 0 || len(m.GPUFamilies) == 0 || !driverVersion.MatchString(m.MinDriver) {
+			return m, fmt.Errorf("CUDA requires explicit GPU, memory and driver qualification")
+		}
+		for _, name := range m.GPUFamilies {
+			if strings.TrimSpace(name) == "" {
+				return m, fmt.Errorf("empty CUDA GPU name")
+			}
+		}
+	default:
+		return m, fmt.Errorf("unsupported engine %q", m.Engine)
 	}
 	if m.MaxContext < 0 || (m.MaxContext > 0 && m.Context > m.MaxContext) {
 		return m, fmt.Errorf("invalid maximum context")
@@ -124,12 +154,12 @@ func decodeManifest(data []byte) (Manifest, error) {
 	}
 	server := false
 	for _, f := range m.RuntimeFiles {
-		if f.Name == runtimeServer && f.Executable {
+		if f.Name == m.server() && f.Executable {
 			server = true
 		}
 	}
 	if !server {
-		return m, fmt.Errorf("runtime requires executable %s", runtimeServer)
+		return m, fmt.Errorf("runtime requires executable %s", m.server())
 	}
 	return m, nil
 }

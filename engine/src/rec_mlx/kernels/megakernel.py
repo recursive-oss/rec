@@ -205,7 +205,7 @@ inline void q4(Matrix m,const device bfloat16_t* x,device bfloat16_t* out,
             uint scalar=block+lane*16;
             float v[16];float sum=load16(x+scalar,v);
             for(uint r=0;r<4;++r) {
-                uint row=expert*m.n+first+r;uint gi=row*(K/64)+scalar/64;
+                uint row=expert*m.n+first+r;uint gi=row*(K/__QUANT_GROUP__)+scalar/__QUANT_GROUP__;
                 a[r]+=dot16(m.w+size_t(row)*(K/2)+scalar/2,v,float(m.s[gi]),float(m.b[gi]),sum);
             }
         }
@@ -223,7 +223,7 @@ inline void q4_local(Matrix m,const threadgroup bfloat16_t* x,device bfloat16_t*
             uint scalar=block+lane*16;
             float v[16];float sum=load16_local(x+scalar,v);
             for(uint r=0;r<4;++r) {
-                uint row=expert*m.n+first+r;uint gi=row*(K/64)+scalar/64;
+                uint row=expert*m.n+first+r;uint gi=row*(K/__QUANT_GROUP__)+scalar/__QUANT_GROUP__;
                 a[r]+=dot16(m.w+size_t(row)*(K/2)+scalar/2,v,float(m.s[gi]),float(m.b[gi]),sum);
             }
         }
@@ -449,7 +449,7 @@ inline void gateup_all(const device uchar* bank,const threadgroup uint* d,
         for(uint b=0;b<2048;b+=512) {
             uint scalar=b+lane*16;float v[16];float sum=load16_local(x+scalar,v);
             for(uint j=0;j<4;++j) {
-                uint row=expert*g.n+local+j,gi=row*32+scalar/64;
+                uint row=expert*g.n+local+j,gi=row*__HIDDEN_GROUPS__+scalar/__QUANT_GROUP__;
                 ga[j]+=dot16(g.w+size_t(row)*1024+scalar/2,v,float(g.s[gi]),float(g.b[gi]),sum);
                 ua[j]+=dot16(u.w+size_t(row)*1024+scalar/2,v,float(u.s[gi]),float(u.b[gi]),sum);
             }
@@ -475,7 +475,7 @@ inline void down_all(const device uchar* bank,const threadgroup uint* d,
         for(uint b=0;b<m.k;b+=512) {
             uint scalar=b+lane*16;float v[16];float sum=load16(input+scalar,v);
             for(uint j=0;j<4;++j) {
-                uint row=expert*2048+local+j,gi=row*(m.k/64)+scalar/64;
+                uint row=expert*2048+local+j,gi=row*(m.k/__QUANT_GROUP__)+scalar/__QUANT_GROUP__;
                 a[j]+=dot16(m.w+size_t(row)*(m.k/2)+scalar/2,v,float(m.s[gi]),float(m.b[gi]),sum);
             }
         }
@@ -579,7 +579,7 @@ inline void down_all_w197_bias23(const device uchar* bank,const threadgroup uint
         for(uint b=0;b<m.k;b+=512) {
             uint scalar=b+lane*16;float v[16];float sum=load16(input+scalar,v);
             for(uint j=0;j<4;++j) {
-                uint row=expert*2048+local+j,gi=row*(m.k/64)+scalar/64;
+                uint row=expert*2048+local+j,gi=row*(m.k/__QUANT_GROUP__)+scalar/__QUANT_GROUP__;
                 a[j]+=dot16_w197_bias23(m.w+size_t(row)*(m.k/2)+scalar/2,v,float(m.s[gi]),float(m.b[gi]),sum);
             }
         }
@@ -762,7 +762,7 @@ inline void expert_team_gateup(const device uchar* bank,const threadgroup uint* 
         for(uint b=0;b<2048;b+=512) {
             uint scalar=b+lane*16;float v[16];float sum=load16_local(x+scalar,v);
             for(uint j=0;j<2;++j) {
-                uint row=expert*g.n+local+j,gi=row*32+scalar/64;
+                uint row=expert*g.n+local+j,gi=row*__HIDDEN_GROUPS__+scalar/__QUANT_GROUP__;
                 ga[j]+=dot16(g.w+size_t(row)*1024+scalar/2,v,float(g.s[gi]),float(g.b[gi]),sum);
                 ua[j]+=dot16(u.w+size_t(row)*1024+scalar/2,v,float(u.s[gi]),float(u.b[gi]),sum);
             }
@@ -791,7 +791,7 @@ inline void expert_team_down(const device uchar* bank,const threadgroup uint* d,
         for(uint b=0;b<m.k;b+=512) {
             uint scalar=b+lane*16;float v[16];float sum=load16(input+scalar,v);
             for(uint j=0;j<4;++j) {
-                uint row=expert*2048+local+j,gi=row*(m.k/64)+scalar/64;
+                uint row=expert*2048+local+j,gi=row*(m.k/__QUANT_GROUP__)+scalar/__QUANT_GROUP__;
                 a[j]+=dot16_w197_bias23(m.w+size_t(row)*(m.k/2)+scalar/2,v,float(m.s[gi]),float(m.b[gi]),sum);
             }
         }
@@ -855,7 +855,7 @@ _BODY = r"""
     for(uint j=0;j<8;++j) {
         uint i=(tid+(j/4)*256)*4+j%4;
         size_t row=uint(token);uint code=(embedding.w[row*1024+i/2]>>((i%2)*4))&15;
-        uint gi=row*32+i/64;
+        uint gi=row*__HIDDEN_GROUPS__+i/__QUANT_GROUP__;
         h[j]=bfloat16_t(embedding.s[gi]*bfloat16_t(code)+embedding.b[gi]);
         if(group==0)trace[i]=h[j];
     }
@@ -876,7 +876,7 @@ _BODY = r"""
             uint head=__KV_FIRST__?(work<8?work+32:work-8):work;
             uint local=head<32?head:head<36?head-32:head-36;
             Matrix m=weight_matrix(bank,d+(head<32?10:head<36?15:20));
-            m.w+=size_t(local)*128*1024;m.s+=local*128*32;m.b+=local*128*32;m.n=128;
+            m.w+=size_t(local)*128*1024;m.s+=local*128*__HIDDEN_GROUPS__;m.b+=local*128*__HIDDEN_GROUPS__;m.n=128;
             device bfloat16_t* out=(head<32?q:head<36?k:v)+local*128;
             q4_local<2048>(m,n,out,lane,simdgroup_index_in_threadgroup,8);
             threadgroup_barrier(mem_flags::mem_device);
@@ -993,7 +993,8 @@ class FullModel:
         self.device_profile = profile_for_device(mx.device_info())
         self.team_mlp_workers = mlp_workers
         self.workers = workers
-        assert model.config["quantization"]["group_size"] == 64
+        self.group_size = model.config["quantization"]["group_size"]
+        assert self.group_size in (32, 64)
         assert mx.device_info()["architecture"] in ("applegpu_g16s", "applegpu_g17s", "applegpu_g17d")
         assert len(model.layers) == 49 and model.config["hidden_size"] == 2048
         assert tuple(
@@ -1194,6 +1195,8 @@ class FullModel:
             "TEAM_MLP_WORKERS": self.team_mlp_workers,
             "EPS": repr(self.model.config["rms_norm_eps"]) + "f",
             "LOGBASE": repr(math.log2(self.model.config["rope_theta"])) + "f",
+            "QUANT_GROUP": self.group_size,
+            "HIDDEN_GROUPS": self.model.config["hidden_size"] // self.group_size,
         }
         for name, value in phases.items():
             values[name.upper() + "_WORKERS"] = value

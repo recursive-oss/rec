@@ -150,7 +150,12 @@ func TestEmbeddedManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := assets.Open("assets/runtime.tar.gz")
+	var data io.ReadCloser
+	if m.Engine == "cuda" {
+		data, err = os.Open(os.Getenv("REC_PACKAGE_ARCHIVE"))
+	} else {
+		data, err = assets.Open("assets/runtime.tar.gz")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +163,7 @@ func TestEmbeddedManifest(t *testing.T) {
 	if err := unpackStream(data, t.TempDir(), m); err != nil {
 		t.Fatal(err)
 	}
+
 }
 
 func TestDownloadResume(t *testing.T) {

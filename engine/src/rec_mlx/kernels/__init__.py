@@ -20,6 +20,7 @@ def build_decoder(model, *, optimized):
         captures = install(
             megakernel,
             profile,
+            model.config["quantization"]["group_size"],
             post_transform=lambda h, b: qat_transform(
                 h, b, model, profile.mlp_workers, profile.specialize_mixed_experts
             ),

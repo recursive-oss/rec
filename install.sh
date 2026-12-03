@@ -13,6 +13,12 @@ rec_install() (
   fail() { printf '%s' "$erase"; printf '%srec install:%s %s\n' "$red$bold" "$reset" "$*" >&2; exit 1; }
   begin() { [ -z "$erase" ] || printf '  %s·%s %s' "$blue" "$reset" "$*"; }
   done_step() { printf '%s  %s✓%s %s\n' "$erase" "$green" "$reset" "$*"; }
+  hash_file() {
+    if command -v sha256sum >/dev/null; then sha256sum "$1"
+    elif command -v shasum >/dev/null; then shasum -a 256 "$1"
+    else fail 'sha256sum or shasum is required'
+    fi
+  }
   serve_after=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -23,8 +29,14 @@ rec_install() (
       *) fail "unknown option: $1";;
     esac
   done
-  [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || fail 'rec requires an Apple Silicon Mac'
-  artifact=rec-darwin-arm64
+  case "$(uname -s)/$(uname -m)" in
+    Darwin/arm64) artifact=rec-darwin-arm64;;
+    Linux/aarch64|Linux/arm64) artifact=rec-linux-arm64;;
+    Linux/x86_64|Linux/amd64) artifact=rec-linux-amd64;;
+    *) fail 'rec requires Apple Silicon or a qualified NVIDIA Linux system';;
+  esac
+  descriptor=$artifact
+  case "$artifact" in rec-linux-*) descriptor=$artifact.parts;; esac
   version=${REC_VERSION:-}
   version=${version#v}
   [ -z "$version" ] || [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail 'invalid REC_VERSION'
@@ -55,13 +67,35 @@ rec_install() (
   begin "Downloading rec ${version:-(latest release)}"
   command -v curl >/dev/null || fail 'curl is required'
   if [ -n "$version" ]; then path="download/v$version"; else path=latest/download; fi
-  for name in "$artifact" "$artifact.meta"; do
+  for name in "$descriptor" "$artifact.meta"; do
     curl --proto "$proto" --proto-redir "$proto" --tlsv1.2 --fail --silent --show-error --location --retry 3 --connect-timeout 15 \
       "$releases/$path/$name" -o "$tmp/$name" || fail "download failed: $releases/$path/$name"
   done
   read -r expected_hash expected_size extra < "$tmp/$artifact.meta"
   [[ "$expected_hash" =~ ^[a-f0-9]{64}$ ]] && [[ "$expected_size" =~ ^[0-9]+$ ]] && [ -z "$extra" ] || fail 'invalid release metadata'
-  actual_hash=$(shasum -a 256 "$tmp/$artifact"); actual_hash=${actual_hash%% *}
+  if [ "$descriptor" != "$artifact" ]; then
+    : > "$tmp/$artifact"
+    part_count=0
+    part_total=0
+    while read -r part_hash part_size part_name extra; do
+      expected_name=$(printf '%s.part%04d' "$artifact" "$part_count")
+      [[ "$part_hash" =~ ^[a-f0-9]{64}$ ]] && [[ "$part_size" =~ ^[1-9][0-9]{0,9}$ ]] && [ "$part_name" = "$expected_name" ] && [ -z "$extra" ] || fail 'invalid runtime part metadata'
+      [ "$part_size" -lt 2147483648 ] || fail 'runtime part is too large'
+      part_total=$((part_total + part_size))
+      [ "$part_total" -le "$expected_size" ] || fail 'runtime parts exceed binary size'
+      curl --proto "$proto" --proto-redir "$proto" --tlsv1.2 --fail --show-error --location --retry 3 --connect-timeout 15 \
+        "$releases/$path/$part_name" -o "$tmp/$part_name" || fail "download failed: $part_name"
+      got=$(hash_file "$tmp/$part_name"); got=${got%% *}
+      size=$(wc -c < "$tmp/$part_name" | tr -d '[:space:]')
+      [ "$got" = "$part_hash" ] && [ "$size" = "$part_size" ] || fail "runtime part checksum or size mismatch: $part_name"
+      cat "$tmp/$part_name" >> "$tmp/$artifact"
+      rm "$tmp/$part_name"
+      part_count=$((part_count + 1))
+      [ "$part_count" -le 64 ] || fail 'too many runtime parts'
+    done < "$tmp/$descriptor"
+    [ "$part_count" -gt 0 ] && [ "$part_total" -eq "$expected_size" ] || fail 'incomplete runtime parts'
+  fi
+  actual_hash=$(hash_file "$tmp/$artifact"); actual_hash=${actual_hash%% *}
   actual_size=$(wc -c < "$tmp/$artifact" | tr -d '[:space:]')
   [ "$actual_hash" = "$expected_hash" ] && [ "$actual_size" = "$expected_size" ] || fail 'binary checksum or size mismatch'
   chmod 700 "$tmp/$artifact"
@@ -71,13 +105,13 @@ rec_install() (
   [ -z "$version" ] || [ "$reported" = "$version" ] || fail "binary reports version $reported, expected $version"
   version=$reported
   done_step "Downloaded rec $version"
-  begin 'Checking this Mac'
-  doctor=$("$tmp/$artifact" doctor 2>&1) || { printf '%s' "$erase"; printf '%s\n' "$doctor" >&2; fail 'this Mac does not meet the requirements above'; }
-  done_step 'This Mac meets the requirements'
+  begin 'Checking this device'
+  doctor=$("$tmp/$artifact" doctor 2>&1) || { printf '%s' "$erase"; printf '%s\n' "$doctor" >&2; fail 'this device does not meet the requirements above'; }
+  done_step 'This device meets the requirements'
   release="$data/releases/$version"
   if [ -e "$release" ]; then
     [ -f "$release/.managed" ] && [ -f "$release/rec" ] || fail 'release directory is not managed'
-    installed_hash=$(shasum -a 256 "$release/rec"); installed_hash=${installed_hash%% *}
+    installed_hash=$(hash_file "$release/rec"); installed_hash=${installed_hash%% *}
     [ "$installed_hash" = "$expected_hash" ] || fail 'immutable release version has different bytes'
   else
     mkdir "$tmp/release"

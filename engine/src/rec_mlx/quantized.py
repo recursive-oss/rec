@@ -22,6 +22,7 @@ class QATModel:
         assert export["bits"] == 4 and export["routed_expert_bits"] in (3, 4)
         assert export["embedding_bits"] == 8
         native = Model(ModelArgs.from_dict(self.config))
+        group_size = self.config["quantization"]["group_size"]
 
         def quantization(path, module):
             if not hasattr(module, "to_quantized"):
@@ -31,7 +32,7 @@ class QATModel:
                 bits = 8
             elif ".switch_mlp." in path:
                 bits = export["routed_expert_bits"]
-            return {"group_size": 64, "bits": bits, "mode": "affine"}
+            return {"group_size": group_size, "bits": bits, "mode": "affine"}
 
         nn.quantize(native, class_predicate=quantization)
         weights = {}
