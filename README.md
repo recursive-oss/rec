@@ -27,8 +27,8 @@ excluded.</sub></p>
 ## Requirements
 
 - Either:
-  - An Apple Silicon Mac with an M4 Pro, M4 Max, M5 Pro, or M5 Max and at
-    least 48 GB unified memory
+  - An Apple Silicon Mac with an M4 Pro, M4 Max, M5 Pro, M5 Max, or M5 Ultra
+    and at least 48 GB unified memory
   - An NVIDIA DGX Spark running Linux
 - About 30 GB free disk space
 - [Node.js 22](https://nodejs.org/en/download) and npm for pi
