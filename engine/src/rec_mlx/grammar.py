@@ -38,7 +38,7 @@ class ConstraintCompiler:
         compiled = self.compiler.compile_structural_tag(tag)
         stops = tuple(
             self.tokenizer.convert_tokens_to_ids(x)
-            for x in ("<|end_of_text|>", "<|user|>", "<|observation|>")
+            for x in ("<|end_of_text|>", "<|user|>", "<|observation|>", "<|developer|>")
         )
         return Constraint(compiled, stops)
 

@@ -241,6 +241,16 @@ class GrammarTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(self.accepts(constraint, text))
 
+    def test_developer_token_ends_the_answer_but_not_the_reasoning(self):
+        constraint = self.compiler.tools(None)
+        developer = self.tokenizer.convert_tokens_to_ids("<|developer|>")
+        self.assertIn(developer, constraint.stops)
+        self.check_fixture(constraint, "<think>plan</think>Done.<|developer|>")
+        matcher = xgr.GrammarMatcher(constraint.compiled)
+        for token in self.tokenizer.encode("<think>plan", add_special_tokens=False):
+            self.assertTrue(matcher.accept_token(token))
+        self.assertFalse(matcher.accept_token(developer))
+
     def test_tools_require_object_schemas(self):
         for enforce in (False, True):
             compiler = ConstraintCompiler(self.tokenizer, enforce_tool_schemas=enforce)
