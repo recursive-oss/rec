@@ -1,4 +1,6 @@
 import time
+from functools import partial
+from typing import Callable, NamedTuple
 
 import mlx.core as mx
 
@@ -6,6 +8,11 @@ from .resident_block import transform as resident_transform
 
 VOCAB = 150144
 WIDTH = 8
+
+
+class Packet(NamedTuple):
+    outputs: tuple
+    collect: Callable
 
 
 @mx.compile
@@ -59,12 +66,19 @@ if(stop)break;
 
         self.filtered = FilteredResidentSampler(module, engine, specification)
 
-    def block(
+    def block(self, state, token, count, seed, **options):
+        return self._start(state, token, count, seed, False, **options).collect()
+
+    def launch(self, state, token, count, seed, **options):
+        return self._start(state, token, count, seed, True, **options)
+
+    def _start(
         self,
         state,
         token,
         count,
         seed,
+        early,
         *,
         temperature=1.0,
         top_p=1.0,
@@ -83,30 +97,38 @@ if(stop)break;
             or presence_penalty
             or (temperature != 0 and (temperature, top_p, top_k) != (1.0, 1.0, 0))
         ):
-            options = {} if logprobs is None else {"logprobs": logprobs}
-            return self.filtered.block(
-                state,
-                token,
-                count,
+            options = dict(
                 temperature=temperature,
                 top_p=top_p,
                 top_k=top_k,
                 presence_penalty=presence_penalty,
                 seed=seed,
                 grammar=grammar,
-                **options,
+                logprobs=logprobs,
             )
-        assert 1 <= len(engine.model.eos_tokens) <= 4
+            if early:
+                return self.filtered.launch(state, token, count, **options)
+            return Packet((), partial(self.filtered.block, state, token, count, **options))
+        out = self.dispatch(
+            state,
+            count,
+            seed,
+            temperature == 0,
+            engine.model.eos_tokens,
+            mx.array([token, state["position"], state["initial"], 49], mx.uint32),
+            mx.array([0] * 1024, dtype=mx.uint32),
+        )
+        if early:
+            mx.async_eval(*out)
+        return Packet(out, partial(self._collect, out, token, count, state))
+
+    def dispatch(self, state, count, seed, greedy, stops, header, controls):
+        module, engine = self.module, self.engine
+        assert 1 <= len(stops) <= 4
         configuration = mx.array(
-            [
-                count,
-                len(engine.model.eos_tokens),
-                *engine.model.eos_tokens,
-                *[0] * (4 - len(engine.model.eos_tokens)),
-            ],
+            [count, len(stops), *stops, *[0] * (4 - len(stops))],
             dtype=mx.float32,
         )
-        greedy = temperature == 0
         sampling = (
             configuration
             if greedy
@@ -119,14 +141,14 @@ if(stop)break;
             )
         )
         kernel = self.greedy_kernel if greedy else self.kernel
-        out = kernel(
+        return kernel(
             inputs=[
                 *engine.banks,
                 state["metadata"],
                 *state["kv"].banks,
-                mx.array([token, state["position"], state["initial"], 49], mx.uint32),
+                header,
                 engine.silu,
-                mx.array([0] * 1024, dtype=mx.uint32),
+                controls,
                 sampling,
             ],
             grid=(engine.workers * 256, 1, 1),
@@ -155,6 +177,9 @@ if(stop)break;
                 *[getattr(mx, dtype) for _, dtype, _ in module._LAYOUT["decode_scratch"]],
             ],
         )
+
+    @staticmethod
+    def _collect(out, token, count, state):
         mx.eval(*out)
         diagnostic = out[2].tolist()
         if any(diagnostic):
